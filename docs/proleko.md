@@ -6,8 +6,8 @@ an issue in the editing screen.
 ## Pages
 
 Members only: the pages are in the member tree (`content-members/`) and Caddy
-serves them, and the PDFs, only to someone signed in with the `membership`
-realm role, as on the old site.
+serves them only to someone signed in with the `membership` realm role, as on
+the old site. The PDFs are not: see below.
 
 | Address | What | Template |
 |---|---|---|
@@ -40,17 +40,30 @@ lands on its page after sign-in.
 Each issue is a data file and a PDF:
 
 - `site/data/proleko/<year>-<number>.yaml`: year, number, title, the PDF's
-  path below `/media/proleko/`, and optionally `cover`, an image in assets.
-- The PDF in the server's PDF directory, served at
-  `https://prodeko.org/media/proleko/`. **Not in git**: the 102 old issues are
-  1.3 GB, 70 of them are over the build's 5 MB limit and one is over GitHub's
-  100 MB limit.
+  path below `params.prolekoMedia`, and optionally `cover`, an image in
+  assets.
+- The PDF in Azure Blob Storage, where the old site kept the magazine:
+  storage account `prodekostorage`, container `media`, folder
+  `proleko/archives/`, served through the CDN at
+  `https://static.prodeko.org/media/proleko/archives/`
+  (`params.prolekoMedia` in `hugo.toml`). The old issues keep their old names
+  there (`2026/Proleko_1_2026.pdf`), so old links still work. **Not in git**:
+  the 102 old issues are 1.3 GB, 70 of them are over the build's 5 MB limit and
+  one is over GitHub's 100 MB limit.
 - The cover: for the old issues an image in
   `site/assets/images/proleko/kannet/`, which Hugo resizes. For a new issue,
   unless the editor chooses one, the JPEG of the PDF's first page that is
   stored beside the PDF with the same name.
 
-`site.Params.prolekoMedia` in `hugo.toml` is the PDF base address.
+The storage account is geo-redundant, so the PDFs are not only on one disk.
+
+**The PDFs are public**, as they were on the old site: the container allows
+anonymous reads, so anyone with an address can download the file without
+signing in. Only the pages listing them are members only. Moving
+static.prodeko.org somewhere that checks the sign-in is
+Prodeko/infrastructure#43; when that happens, change `prolekoMedia`, the
+`media_url` of the PDF field in `static/admin/config.yml` and the proxy's
+`PROLEKO_BLOB_URL`.
 
 ## Adding an issue
 
@@ -58,13 +71,14 @@ In **prodeko.org/admin**, collection **Proleko?**, "New Proleko?-lehti":
 year, number, title, then the PDF. The PDF field (`static/admin/proleko-pdf.js`)
 renders the first page as the cover with pdf.js and sends both to the
 proxy's `POST /proleko/pdf` (`proxy/internal/proleko`), which writes them to
-`PROLEKO_DIR` as `<year>/proleko-<year>-<number>-<random>.pdf` and `.jpg`.
+the storage folder (`PROLEKO_BLOB_URL`) as
+`<year>/proleko-<year>-<number>-<random>.pdf` and `.jpg`.
 The field stores that path. Saving and publishing then work like any other
 change: a pull request, a preview, and the site rebuilds on publish.
 
 Each upload gets a new file name, so a draft never replaces the PDF that the
 published page links to. A replaced PDF, or the PDF of a draft that is thrown
-away, stays on the disk with nothing linking to it.
+away, stays in storage with nothing linking to it.
 
 The editor-in-chief needs ordinary website editor rights (`EDITOR_ROLES`).
 The upload is behind the same session and role check as the rest of the
@@ -72,40 +86,22 @@ editing screen.
 
 ## Deployment checklist
 
-The host side is in Prodeko/infrastructure#39: the `cms_auth_proxy` role
-creates `/srv/proleko` (owned by the container's uid 65532), mounts it into
-the proxy and sets `PROLEKO_DIR`, and the Caddyfile serves it at
-`/media/proleko/` behind the member gate, redirects the old addresses into
-`/fi/jasenille/proleko/` and `/en/members/proleko/`, and points
-proleko.prodeko.org at the new pages.
-
-1. Merge that pull request and run
-   `ansible-playbook playbooks/prodeko_vm.yml --tags caddy,cms_auth_proxy`.
-2. Copy the old PDFs in once, on the server or anywhere with 1.3 GB free:
-
-   ```
-   python3 tools/import-proleko.py --pdf-dir /srv/proleko
-   sudo chown -R 65532:65532 /srv/proleko
-   ```
-
-   This downloads the 102 PDFs from static.prodeko.org under the new names.
-   Existing files are skipped, so it can be rerun.
-3. **Keycloak**: give the editor-in-chief the website editor roles.
-4. Merge this. The proxy image deployed from `main` then serves the upload.
-5. Keep static.prodeko.org's `media/proleko/` in place: the old PDF links
-   are in emails and chats, and it is the only other copy of the old issues.
-
-`/srv/proleko` is not backed up: the VM has no backup. An issue uploaded after
-the move exists only there, so the editor-in-chief should keep their own copy
-of each PDF until there is one.
-
-Until steps 1–2 are done the PDF links answer 404, so do them before merging
-this to `main`.
+1. **Azure**: give prodeko-vm2's managed identity the Storage Blob Data
+   Contributor role on the `media` container of `prodekostorage`. The proxy
+   signs in with it; there is no storage key.
+2. **Proxy**: `PROLEKO_BLOB_URL=https://prodekostorage.blob.core.windows.net/media/proleko/archives/`
+   in its `.env.production`, set by the `cms_auth_proxy` role in
+   Prodeko/infrastructure (no `PROLEKO_DIR`).
+3. **Caddy**: the playbook run in Prodeko/infrastructure#43 redirects the old
+   addresses into `/fi/jasenille/proleko/` and `/en/members/proleko/` and
+   points proleko.prodeko.org at the new pages.
+4. **Keycloak**: give the editor-in-chief the website editor roles.
 
 ## Re-running the migration
 
 `tools/proleko/old-archive.txt` is the old archive's list as it stood on
 2026-11-25, saved from the logged-in page.
-`python3 tools/import-proleko.py --post-images` rewrites the data files and
-fetches any missing cover or article picture. It does not touch the
+`python3 tools/import-proleko.py --post-images` rewrites the data files, each
+naming its PDF by its old path on static.prodeko.org, and fetches any missing
+cover or article picture. It does not touch the
 hand-converted articles in `content-members/fi/jasenille/proleko/verkkojulkaisut/`.

@@ -42,7 +42,7 @@ sequenceDiagram
 - `ANY /github/*` forwards to the GitHub API. Everything under here requires a
   valid session.
 - `POST /proleko/pdf` stores one Proleko? PDF and its cover, when
-  `PROLEKO_DIR` is set, and answers with their paths. Decap's PDF field for
+  `PROLEKO_DIR` or `PROLEKO_BLOB_URL` is set, and answers with their paths. Decap's PDF field for
   the magazine calls it, because Decap would commit the file to git. Behind
   the same session and editor role check as `/github/*`. See
   `internal/proleko` and `docs/proleko.md`.
@@ -119,7 +119,9 @@ Optional:
 - `LISTEN_ADDR`, `LOG_LEVEL`, `SESSION_TTL`, `OAUTH_SCOPE`, `GITHUB_API_ROOT`
 - `GITHUB_COMMITTER_NAME`, `GITHUB_COMMITTER_EMAIL`, the bot identity recorded
   as the git committer. The author is the editor and is never configurable.
-- `PROLEKO_DIR`, the Proleko? PDF upload; see the endpoint above.
+- `PROLEKO_DIR` or `PROLEKO_BLOB_URL`, the Proleko? PDF upload to the
+  server's disk or to Azure Blob Storage; see the endpoint above and
+  `.env.example`.
 - `KEYCLOAK_DISCOVERY_URL`, for split-horizon setups such as the dev compose
   stack, where the browser and the proxy reach Keycloak at different
   addresses. Discovery happens here; `iss` is still checked against

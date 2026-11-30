@@ -2,7 +2,8 @@
 //
 // Decap commits every upload to git, and a magazine is 5–100 MB, so this
 // field sends the file to the editor login proxy instead
-// (proxy/internal/proleko), which keeps it on the server at /media/proleko/.
+// (proxy/internal/proleko), which stores it in Azure Blob Storage, where the
+// old site kept the magazine (static.prodeko.org).
 // The field's value is the path the proxy answers with, e.g.
 // "2026/proleko-2026-4-1a2b3c4d.pdf".
 //
@@ -10,7 +11,8 @@
 // the proxy next to the PDF with the same name; the site shows it unless the
 // issue has a cover of its own in the "Oma kansikuva" field.
 //
-// The upload address comes from the field's upload_url in config.yml, and
+// The upload address comes from the field's upload_url in config.yml, the
+// address the PDFs are read from in its media_url, and
 // the request carries the editor's Decap session token, so only someone who
 // may edit the site can upload.
 
@@ -119,7 +121,7 @@
         { className: this.props.classNameWrapper },
         value
           ? h('p', { style: { margin: '0 0 8px' } },
-              h('a', { href: '/media/proleko/' + value, target: '_blank', rel: 'noopener' }, value))
+              h('a', { href: this.props.field.get('media_url') + value, target: '_blank', rel: 'noopener' }, value))
           : h('p', { style: { margin: '0 0 8px', color: '#798291' } }, 'Ei PDF:ää.'),
         h('input', {
           id: this.props.forID,

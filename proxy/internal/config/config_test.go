@@ -837,4 +837,27 @@ func TestProleko(t *testing.T) {
 			}
 		})
 	}
+	cfg, err = loadWith(t, map[string]*string{
+		EnvProlekoBlobURL: set("https://prodekostorage.blob.core.windows.net/media/proleko/archives"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Proleko.Enabled() ||
+		cfg.Proleko.BlobURL != "https://prodekostorage.blob.core.windows.net/media/proleko/archives/" {
+		t.Errorf("Proleko = %+v", cfg.Proleko)
+	}
+
+	for name, env := range map[string]map[string]*string{
+		"both backends": {EnvProlekoDir: set("/srv/proleko"), EnvProlekoBlobURL: set("https://a.blob.core.windows.net/media/")},
+		"http":          {EnvProlekoBlobURL: set("http://a/media/")},
+		"no folder":     {EnvProlekoBlobURL: set("https://a.blob.core.windows.net/")},
+		"query":         {EnvProlekoBlobURL: set("https://a/media/?sig=x")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := loadWith(t, env); err == nil {
+				t.Error("accepted")
+			}
+		})
+	}
 }

@@ -11,6 +11,10 @@
 // The cover is the PDF's first page, rendered in the editor's browser and
 // sent along as a JPEG; it is stored next to the PDF with the same name.
 //
+// With PROLEKO_BLOB_URL instead of PROLEKO_DIR the files go to Azure Blob
+// Storage (blob.go) instead, under the same names. That is how prodeko.org
+// runs: the magazine stays where the old site kept it, static.prodeko.org.
+//
 // Every file gets a name of its own, proleko-<year>-<number>-<random>.pdf,
 // so a draft never overwrites the PDF a published issue links to. A PDF that
 // is replaced, or whose draft is thrown away, stays on disk unlinked.
@@ -57,9 +61,17 @@ const Path = "/proleko/pdf"
 // middleware and the editor role check, exactly like /github/*: anyone who
 // may edit the site may upload, and nobody else.
 type Handler struct {
-	dir string
-	log *slog.Logger
-	now func() time.Time
+	dir  string     // PROLEKO_DIR, or empty with blob
+	blob *blobStore // PROLEKO_BLOB_URL, or nil with dir
+	log  *slog.Logger
+	now  func() time.Time
+}
+
+func newHandler(log *slog.Logger) *Handler {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Handler{log: log, now: time.Now}
 }
 
 // New checks that the directory exists and is writable, so a missing volume
@@ -71,10 +83,9 @@ func New(dir string, log *slog.Logger) (*Handler, error) {
 	if err := checkWritable(dir); err != nil {
 		return nil, fmt.Errorf("proleko: %s is not usable for the PDFs: %w", dir, err)
 	}
-	if log == nil {
-		log = slog.Default()
-	}
-	return &Handler{dir: dir, log: log, now: time.Now}, nil
+	h := newHandler(log)
+	h.dir = dir
+	return h, nil
 }
 
 func checkWritable(dir string) error {
@@ -126,7 +137,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetWriteDeadline(time.Now().Add(uploadDeadline + time.Minute))
 	r.Body = http.MaxBytesReader(w, r.Body, MaxPDFBytes+MaxCoverBytes+(1<<20))
 
-	res, err := h.store(r)
+	var (
+		res result
+		err error
+	)
+	if h.blob != nil {
+		res, err = h.storeBlob(r)
+	} else {
+		res, err = h.store(r)
+	}
 	if err != nil {
 		var ue *userError
 		var mbe *http.MaxBytesError
@@ -208,17 +227,9 @@ func (h *Handler) store(r *http.Request) (result, error) {
 			if cover != nil {
 				return result{}, refuse(http.StatusBadRequest, "Lähetä yksi kansikuva kerrallaan.")
 			}
-			b, err := io.ReadAll(io.LimitReader(part, MaxCoverBytes+1))
-			if err != nil {
+			if cover, err = readCover(part); err != nil {
 				return result{}, err
 			}
-			if len(b) > MaxCoverBytes {
-				return result{}, refuse(http.StatusRequestEntityTooLarge, "Kansikuva saa olla enintään %d Mt.", MaxCoverBytes>>20)
-			}
-			if len(b) < 3 || b[0] != 0xFF || b[1] != 0xD8 || b[2] != 0xFF {
-				return result{}, refuse(http.StatusBadRequest, "Kansikuvan pitää olla JPEG-kuva.")
-			}
-			cover = b
 		default:
 			return result{}, refuse(http.StatusBadRequest, "Tuntematon kenttä %q.", part.FormName())
 		}
@@ -228,11 +239,10 @@ func (h *Handler) store(r *http.Request) (result, error) {
 		return result{}, refuse(http.StatusBadRequest, "PDF puuttuu.")
 	}
 
-	suffix := make([]byte, 4)
-	if _, err := rand.Read(suffix); err != nil {
+	base, err := fileBase(year, number)
+	if err != nil {
 		return result{}, err
 	}
-	base := fmt.Sprintf("%d/proleko-%d-%d-%s", year, year, number, hex.EncodeToString(suffix))
 	final := filepath.Join(h.dir, filepath.FromSlash(base))
 	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
 		return result{}, err
@@ -255,6 +265,31 @@ func (h *Handler) store(r *http.Request) (result, error) {
 	}
 	pdfTemp = ""
 	return res, nil
+}
+
+// readCover reads the cover part: a JPEG of at most MaxCoverBytes.
+func readCover(part io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(part, MaxCoverBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxCoverBytes {
+		return nil, refuse(http.StatusRequestEntityTooLarge, "Kansikuva saa olla enintään %d Mt.", MaxCoverBytes>>20)
+	}
+	if len(b) < 3 || b[0] != 0xFF || b[1] != 0xD8 || b[2] != 0xFF {
+		return nil, refuse(http.StatusBadRequest, "Kansikuvan pitää olla JPEG-kuva.")
+	}
+	return b, nil
+}
+
+// fileBase is the name of an upload without its extension:
+// "<year>/proleko-<year>-<number>-<8 hex>".
+func fileBase(year, number int) (string, error) {
+	suffix := make([]byte, 4)
+	if _, err := rand.Read(suffix); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d/proleko-%d-%d-%s", year, year, number, hex.EncodeToString(suffix)), nil
 }
 
 // checkIssue validates the two numbers the file name is built from. Nothing
