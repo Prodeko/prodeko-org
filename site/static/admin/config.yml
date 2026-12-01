@@ -499,7 +499,10 @@ collections:
     extension: yaml
     format: yaml
     slug: "{{fields.year}}-{{fields.number}}"
-    identifier_field: title
+    # Decap refuses to save an entry whose identifier is empty, even when the
+    # slug does not use it. The title is optional, so the year, which every
+    # issue has.
+    identifier_field: year
     summary: "{{fields.number}}/{{fields.year}} {{fields.title}}"
     sortable_fields: [year, number, title]
     preview_path: "fi/jasenille/proleko/arkisto/"
