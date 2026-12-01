@@ -58,10 +58,15 @@ const (
 
 	// Or, instead of PROLEKO_DIR, the PDFs go to Azure Blob Storage, where
 	// the old site kept them: PROLEKO_BLOB_URL is the folder in the container
-	// they are written to. The proxy authenticates with the VM's managed
-	// identity, so there is no key here.
+	// they are written to, DefaultProlekoBlobURL when neither is set. The
+	// proxy authenticates with the VM's managed identity, so there is no key.
 	EnvProlekoBlobURL = "PROLEKO_BLOB_URL"
 )
+
+// DefaultProlekoBlobURL is where the Proleko? PDFs are uploaded unless
+// PROLEKO_DIR or PROLEKO_BLOB_URL says otherwise: the old site's folder in
+// the prodekostorage account, served as static.prodeko.org/media/proleko/archives/.
+const DefaultProlekoBlobURL = "https://prodekostorage.blob.core.windows.net/media/proleko/archives/"
 
 // Defaults applied when a variable is absent.
 const (
@@ -157,9 +162,8 @@ type Keycloak struct {
 	RedirectURL string
 }
 
-// Proleko configures the magazine's PDF upload. It is optional: with neither
-// Dir nor BlobURL the endpoint is not mounted and the proxy is exactly what it
-// was. At most one of the two is set.
+// Proleko configures the magazine's PDF upload. Exactly one of Dir and
+// BlobURL is set; BlobURL is DefaultProlekoBlobURL unless configured.
 type Proleko struct {
 	// Dir is the directory the PDFs are written to, from PROLEKO_DIR. The web
 	// server serves the same directory at /media/proleko/.
@@ -427,6 +431,11 @@ func (l *loader) proleko() Proleko {
 
 	blob, ok := l.get(EnvProlekoBlobURL)
 	if !ok {
+		// The magazine's place by default, so production needs no setting;
+		// PROLEKO_DIR (development) keeps the files on disk instead.
+		if p.Dir == "" {
+			p.BlobURL = DefaultProlekoBlobURL
+		}
 		return p
 	}
 	if p.Dir != "" {

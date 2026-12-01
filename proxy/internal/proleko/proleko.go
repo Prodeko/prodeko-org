@@ -61,8 +61,8 @@ const Path = "/proleko/pdf"
 // middleware and the editor role check, exactly like /github/*: anyone who
 // may edit the site may upload, and nobody else.
 type Handler struct {
-	dir  string     // PROLEKO_DIR, or empty with blob
-	blob *blobStore // PROLEKO_BLOB_URL, or nil with dir
+	dir  string   // PROLEKO_DIR, or empty with blob
+	blob uploader // PROLEKO_BLOB_URL, or nil with dir
 	log  *slog.Logger
 	now  func() time.Time
 }

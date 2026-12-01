@@ -818,15 +818,15 @@ func TestProleko(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Proleko.Enabled() {
-		t.Errorf("Proleko on by default: %+v", cfg.Proleko)
+	if cfg.Proleko.Dir != "" || cfg.Proleko.BlobURL != DefaultProlekoBlobURL {
+		t.Errorf("Proleko by default = %+v, want the default blob folder", cfg.Proleko)
 	}
 
 	cfg, err = loadWith(t, map[string]*string{EnvProlekoDir: set("/srv/proleko/")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Proleko.Dir != "/srv/proleko" {
+	if cfg.Proleko.Dir != "/srv/proleko" || cfg.Proleko.BlobURL != "" {
 		t.Errorf("Proleko = %+v", cfg.Proleko)
 	}
 
