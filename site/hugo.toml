@@ -50,14 +50,13 @@ disableKinds = ["taxonomy", "term", "rss"]
   # layouts/partials/analytics.html reads it and appends /count.js and /count.
   goatcounter = ""
 
-  # Where the Proleko? PDFs are served from. They are kept on the server's
-  # disk rather than in git (1.3 GB, some files over GitHub's limit); the data
-  # files in data/proleko/ name each PDF relative to this.
-  prolekoMedia = "/media/proleko/"
-  # TEMPORARY, until Prodeko/infrastructure#43 puts /media/proleko/ live: the
-  # old issues link their PDFs on static.prodeko.org (data/prolekostatic.yaml).
-  # Remove with that file once the server serves the PDFs.
-  prolekoStatic = "https://static.prodeko.org/media/proleko/archives/"
+  # Where the Proleko? PDFs are served from: Azure Blob Storage, where the old
+  # site kept them too (storage account prodekostorage, container media), at
+  # static.prodeko.org. Not in git (1.3 GB, some files over GitHub's limit);
+  # the data files in data/proleko/ name each PDF relative to this, and the
+  # editor login proxy uploads new issues there (PROLEKO_BLOB_URL). Moving the
+  # files elsewhere means changing this and the proxy's PROLEKO_BLOB_URL.
+  prolekoMedia = "https://static.prodeko.org/media/proleko/archives/"
 
 # Deny by default. Hugo's own defaults let a template run a handful of
 # executables, read the environment and fetch any https URL; this site needs

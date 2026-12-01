@@ -8,11 +8,9 @@ cover picture on static.prodeko.org. This turns that list into:
     page renders and what Decap's proleko collection writes for a new issue;
   - one cover per issue in site/assets/images/proleko/kannet/, shrunk to
     600 px wide so 102 of them stay small enough for git;
-  - with --pdf-dir, the PDFs themselves under a directory outside the
-    repository, as <year>/proleko-<year>-<number>.pdf. They are
-    1.3 GB together and several are over GitHub's 100 MB limit, so they are
-    served from the server's disk at /media/proleko/, never committed. Copy the
-    directory to the server's media volume after running this.
+The PDFs stay where they are, on static.prodeko.org (Azure Blob Storage,
+params.prolekoMedia): 1.3 GB together and several over GitHub's 100 MB limit,
+they are never committed. Each data file names its PDF by its old path there.
 
 The list itself is tools/proleko/old-archive.txt, saved from the logged-in
 page, because the page cannot be fetched without a member login.
@@ -24,10 +22,9 @@ pictures those pages refer to.
 Run from the repository root. Needs cwebp (libwebp) for the covers.
 
     python3 tools/import-proleko.py                       # data and covers
-    python3 tools/import-proleko.py --pdf-dir ~/proleko   # and the PDFs
     python3 tools/import-proleko.py --post-images         # article pictures
 
-Existing data files are overwritten; covers, PDFs and pictures that already
+Existing data files are overwritten; covers and pictures that already
 exist are kept, so a rerun only fetches what is missing.
 """
 
@@ -118,9 +115,9 @@ def slug(issue):
 
 
 def pdf_path(issue):
-    """Where the PDF lives below /media/proleko/. The upload page uses the
-    same scheme, so old and new issues sit side by side."""
-    return f"{issue['year']}/proleko-{slug(issue)}.pdf"
+    """Where the PDF lives below params.prolekoMedia: where the old site put
+    it. New issues go into the same folders as <year>/proleko-…pdf."""
+    return issue["old_pdf"]
 
 
 def yaml_str(s):
@@ -190,7 +187,6 @@ def write_cover(issue):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pdf-dir", type=Path, help="also download every PDF into this directory")
     ap.add_argument("--post-images", action="store_true", help="download the 2020 web articles' pictures")
     args = ap.parse_args()
 
@@ -203,11 +199,6 @@ def main():
     for issue in issues:
         write_data(issue)
         write_cover(issue)
-        if args.pdf_dir:
-            dest = args.pdf_dir.expanduser() / pdf_path(issue)
-            if not dest.exists():
-                print("pdf", pdf_path(issue), flush=True)
-                fetch(STATIC + issue["old_pdf"], dest)
     print(f"{len(issues)} issues: data in {DATA_DIR}, covers in {COVER_DIR}")
 
     if args.post_images:

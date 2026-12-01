@@ -55,6 +55,12 @@ const (
 	// The Proleko? PDF upload. PROLEKO_DIR is where the magazine's PDFs are
 	// written; unset, the upload is not mounted at all.
 	EnvProlekoDir = "PROLEKO_DIR"
+
+	// Or, instead of PROLEKO_DIR, the PDFs go to Azure Blob Storage, where
+	// the old site kept them: PROLEKO_BLOB_URL is the folder in the container
+	// they are written to. The proxy authenticates with the VM's managed
+	// identity, so there is no key here.
+	EnvProlekoBlobURL = "PROLEKO_BLOB_URL"
 )
 
 // Defaults applied when a variable is absent.
@@ -151,16 +157,21 @@ type Keycloak struct {
 	RedirectURL string
 }
 
-// Proleko configures the magazine's PDF upload. It is optional: with no Dir
-// the endpoint is not mounted and the proxy is exactly what it was.
+// Proleko configures the magazine's PDF upload. It is optional: with neither
+// Dir nor BlobURL the endpoint is not mounted and the proxy is exactly what it
+// was. At most one of the two is set.
 type Proleko struct {
 	// Dir is the directory the PDFs are written to, from PROLEKO_DIR. The web
 	// server serves the same directory at /media/proleko/.
 	Dir string
+
+	// BlobURL is the Azure Blob Storage folder the PDFs are written to, from
+	// PROLEKO_BLOB_URL, ending in a slash.
+	BlobURL string
 }
 
 // Enabled reports whether the upload is mounted.
-func (p Proleko) Enabled() bool { return p.Dir != "" }
+func (p Proleko) Enabled() bool { return p.Dir != "" || p.BlobURL != "" }
 
 // GitHub pins the one repository this proxy may write to, and holds the
 // credential for it: either Token, or AppID and AppKey. Exactly one is set.
@@ -224,6 +235,7 @@ func (c *Config) String() string {
 	line("github_api_root", c.GitHub.APIRoot)
 	line("github_committer", c.GitHub.CommitterName+" <"+c.GitHub.CommitterEmail+">")
 	line("proleko_dir", c.Proleko.Dir)
+	line("proleko_blob_url", c.Proleko.BlobURL)
 	if c.GitHub.UsesApp() {
 		line("github_app_id", c.GitHub.AppID)
 		line("github_app_private_key", redacted)
@@ -405,19 +417,37 @@ func (l *loader) editorRoles() []string {
 // reported as such.
 func (l *loader) proleko() Proleko {
 	var p Proleko
-	dir, ok := l.get(EnvProlekoDir)
+	if dir, ok := l.get(EnvProlekoDir); ok {
+		if !strings.HasPrefix(dir, "/") {
+			l.fail(EnvProlekoDir, fmt.Sprintf("must be an absolute path, got %q", dir))
+		} else if p.Dir = strings.TrimRight(dir, "/"); p.Dir == "" {
+			l.fail(EnvProlekoDir, "must not be the root directory")
+		}
+	}
+
+	blob, ok := l.get(EnvProlekoBlobURL)
 	if !ok {
 		return p
 	}
-	if !strings.HasPrefix(dir, "/") {
-		l.fail(EnvProlekoDir, fmt.Sprintf("must be an absolute path, got %q", dir))
+	if p.Dir != "" {
+		l.fail(EnvProlekoBlobURL, "set either "+EnvProlekoDir+" or "+EnvProlekoBlobURL+", not both")
 		return p
 	}
-	p.Dir = strings.TrimRight(dir, "/")
-	if p.Dir == "" {
-		l.fail(EnvProlekoDir, "must not be the root directory")
-	}
+	p.BlobURL = l.folderURL(EnvProlekoBlobURL, blob)
 	return p
+}
+
+// folderURL checks an https URL of a folder: a host and a path below it,
+// with no query or fragment, since the file name is appended to it. A
+// missing final slash is added.
+func (l *loader) folderURL(name, raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
+		u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") == "" {
+		l.fail(name, fmt.Sprintf("must be an https URL of a folder, such as https://host/media/proleko/, got %q", raw))
+		return ""
+	}
+	return strings.TrimRight(raw, "/") + "/"
 }
 
 // origin validates a bare origin: scheme://host[:port], nothing else.

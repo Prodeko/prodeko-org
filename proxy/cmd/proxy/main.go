@@ -157,9 +157,16 @@ func run(cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	// The Proleko? PDF upload, when PROLEKO_DIR is set.
+	// The Proleko? PDF upload, when PROLEKO_DIR or PROLEKO_BLOB_URL is set.
 	var magazine http.Handler
-	if cfg.Proleko.Enabled() {
+	switch {
+	case cfg.Proleko.BlobURL != "":
+		magazine, err = proleko.NewBlob(cfg.Proleko.BlobURL, log.With("component", "proleko"))
+		if err != nil {
+			return err
+		}
+		log.Info("Proleko? PDF upload enabled", "blob", cfg.Proleko.BlobURL)
+	case cfg.Proleko.Dir != "":
 		magazine, err = proleko.New(cfg.Proleko.Dir, log.With("component", "proleko"))
 		if err != nil {
 			return err
@@ -216,7 +223,7 @@ func routes(
 
 	// The Proleko? PDF upload, for the PDF field in Decap. The same chain as
 	// /github/*: whoever may edit the site may upload, and nobody else. Nil
-	// when PROLEKO_DIR is unset.
+	// when neither PROLEKO_DIR nor PROLEKO_BLOB_URL is set.
 	if magazine != nil {
 		mux.Handle(proleko.Path, cors(cfg.CMSOrigins, log,
 			session.Middleware(sessions)(
