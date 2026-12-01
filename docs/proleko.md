@@ -62,8 +62,8 @@ anonymous reads, so anyone with an address can download the file without
 signing in. Only the pages listing them are members only. Moving
 static.prodeko.org somewhere that checks the sign-in is
 Prodeko/infrastructure#43; when that happens, change `prolekoMedia`, the
-`media_url` of the PDF field in `static/admin/config.yml` and the proxy's
-`PROLEKO_BLOB_URL`.
+`media_url` of the PDF field in `static/admin/config.yml` and
+`DefaultProlekoBlobURL` in `proxy/internal/config/config.go`.
 
 ## Adding an issue
 
@@ -71,7 +71,7 @@ In **prodeko.org/admin**, collection **Proleko?**, "New Proleko?-lehti":
 year, number, title, then the PDF. The PDF field (`static/admin/proleko-pdf.js`)
 renders the first page as the cover with pdf.js and sends both to the
 proxy's `POST /proleko/pdf` (`proxy/internal/proleko`), which writes them to
-the storage folder (`PROLEKO_BLOB_URL`) as
+the storage folder with the Azure SDK as
 `<year>/proleko-<year>-<number>-<random>.pdf` and `.jpg`.
 The field stores that path. Saving and publishing then work like any other
 change: a pull request, a preview, and the site rebuilds on publish.
@@ -89,9 +89,9 @@ editing screen.
 1. **Azure**: give prodeko-vm2's managed identity the Storage Blob Data
    Contributor role on the `media` container of `prodekostorage`. The proxy
    signs in with it; there is no storage key.
-2. **Proxy**: `PROLEKO_BLOB_URL=https://prodekostorage.blob.core.windows.net/media/proleko/archives/`
-   in its `.env.production`, set by the `cms_auth_proxy` role in
-   Prodeko/infrastructure (no `PROLEKO_DIR`).
+2. **Proxy**: nothing to configure. It uploads to
+   `prodekostorage/media/proleko/archives/` by default
+   (`config.DefaultProlekoBlobURL`); `PROLEKO_BLOB_URL` changes that.
 3. **Caddy**: the playbook run in Prodeko/infrastructure#43 redirects the old
    addresses into `/fi/jasenille/proleko/` and `/en/members/proleko/` and
    points proleko.prodeko.org at the new pages.
