@@ -53,6 +53,14 @@
       return { busy: false, progress: 0, message: '', error: false };
     },
 
+    // Decap re-renders a widget only when its own value changes, unless the
+    // widget says otherwise here. Without this, this.props.entry keeps the
+    // year and number from when the field last rendered, and the upload
+    // sends those instead of what the form shows.
+    shouldComponentUpdate: function () {
+      return true;
+    },
+
     upload: function (e) {
       var self = this;
       var file = e.target.files && e.target.files[0];
