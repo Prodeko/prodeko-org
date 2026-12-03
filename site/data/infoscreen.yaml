@@ -2,6 +2,9 @@ slides:
   - highlight: true
     image: /uploads/screenshot-2026-12-03-at-14.24.07.png
     title: Prodekon organisaatiorakenne
+  - highlight: true
+    title: Kuka täällä oikeasti määrää
+    image: /uploads/screenshot-2026-12-03-at-14.24.16.png
 countdowns:
   - title: Vaalikokous 2
     at: 2026-11-09T16:30:00
