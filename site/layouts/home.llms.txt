@@ -1,0 +1,30 @@
+{{- /* /llms.txt, the Markdown site map AI answer engines read (llmstxt.org).
+       Built from the content in both languages, so a new page appears here
+       the day it is published; each entry is the page's own description.
+       Redirect stubs are left out: they are addresses, not pages. */ -}}
+# Prodeko
+
+> Prodeko ry (Tuotantotalouden kilta) is the guild of around 900 Industrial Engineering and Management (IEM, tuotantotalous) students at Aalto University in Otaniemi, Espoo, Finland. It was founded in 1966.
+
+The site is published in Finnish and English; the Finnish pages are the original and are sometimes more complete. Contact the board at hallitus@prodeko.org.
+{{ range hugo.Sites }}
+{{- $home := .Home }}
+{{- $pages := where (where .Pages "Kind" "in" (slice "page" "section")) "Layout" "ne" "redirect" }}
+## {{ cond (eq .Language.Lang "fi") "Suomeksi" "In English" }}
+
+- [{{ $home.Title }}]({{ $home.Permalink }}): {{ $home.Description }}
+{{- range where $pages "Parent" "eq" $home }}
+{{- if eq .Kind "page" }}
+- [{{ .Title }}]({{ .Permalink }}){{ with .Description }}: {{ . }}{{ end }}
+{{- end }}
+{{- end }}
+{{ range .Sections }}
+{{- $section := . }}
+### {{ .Title }}
+{{ range $pages }}
+{{- if eq .FirstSection $section }}
+- [{{ .Title }}]({{ .Permalink }}){{ with .Description }}: {{ . }}{{ end }}
+{{- end }}
+{{- end }}
+{{ end }}
+{{- end }}

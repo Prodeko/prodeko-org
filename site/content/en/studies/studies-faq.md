@@ -1,6 +1,7 @@
 ---
 title: Studies FAQ
 translationKey: opinnot-usein-kysyttya-opinnoista
+faq: true
 description: Answers to the most common study questions about practical training, credit transfer, the dean's incentive scholarship and technical minors.
 ---
 

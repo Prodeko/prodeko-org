@@ -1,4 +1,39 @@
+{{- /* Search engines and AI answer engines may read the site so that it can
+       be found and cited; crawlers that only gather material to train models
+       may not. The guild decided this in December 2026.
+
+       A crawler that finds a group naming it obeys that group alone and skips
+       the * group, so every named group repeats the /admin/ rule.
+
+       Googlebot stays under *: Google's AI Overviews are built from the
+       ordinary search crawl. Google-Extended is the token that opts out of
+       training Gemini, and blocking it does not touch search. */ -}}
+# Search engines
 User-agent: *
 Disallow: /admin/
+
+# AI answer engines: fetch pages to answer a question and cite the source.
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: DuckAssistBot
+Disallow: /admin/
+
+# Model training crawlers: not allowed.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Bytespider
+User-agent: cohere-training-data-crawler
+User-agent: AI2Bot
+User-agent: Diffbot
+Disallow: /
 
 Sitemap: {{ absURL "sitemap.xml" }}
