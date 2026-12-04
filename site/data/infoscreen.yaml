@@ -1,8 +1,8 @@
 slides:
-  - highlight: true
+  - highlight: false
     image: /uploads/screenshot-2026-12-03-at-14.24.07.png
     title: Prodekon organisaatiorakenne
-  - highlight: true
+  - highlight: false
     title: Kuka täällä oikeasti määrää
     image: /uploads/screenshot-2026-12-03-at-14.24.16.png
 countdowns:
