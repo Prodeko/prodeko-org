@@ -1,0 +1,88 @@
+{{/* schema.org JSON-LD for search engines and AI answer engines. Public build
+     only; head.html leaves it out of the member tree.
+
+     The front page describes the guild and the site, which is what answers
+     "what is Prodeko?" and feeds the knowledge panel. Every other page gets
+     its breadcrumb trail, and a page with faq: true in front matter gets its
+     ### headings read as questions, each answered by the text under it. */}}
+{{ $lang := .Language.Lang }}
+{{ $orgID := printf "%s#organization" (absURL "/") }}
+
+{{ if .IsHome }}
+  {{/* The social profiles come from the footer data so there is one list to
+       keep current. The street address is the second line of the footer's. */}}
+  {{ $sameAs := slice }}
+  {{ range hugo.Data.footer.fi.bottom }}
+    {{ if hasPrefix .url "https://" }}{{ $sameAs = $sameAs | append .url }}{{ end }}
+  {{ end }}
+  {{ $org := dict
+    "@type" "Organization"
+    "@id" $orgID
+    "name" "Prodeko"
+    "legalName" "Tuotantotalouden kilta Prodeko ry"
+    "alternateName" (slice "Prodeko ry" "Tuotantotalouden kilta" "Guild of Industrial Engineering and Management")
+    "description" .Description
+    "url" (absURL "/")
+    "logo" (absURL "/favicon.png")
+    "foundingDate" "1966"
+    "email" "hallitus@prodeko.org"
+    "address" (dict
+      "@type" "PostalAddress"
+      "streetAddress" "Maarintie 8"
+      "postalCode" "02150"
+      "addressLocality" "Espoo"
+      "addressCountry" "FI")
+    "location" (dict "@type" "Place" "name" "TUAS-talo, Otaniemi")
+    "sameAs" $sameAs
+  }}
+  {{ $site := dict
+    "@type" "WebSite"
+    "@id" (printf "%s#website" .Permalink)
+    "name" site.Title
+    "url" .Permalink
+    "inLanguage" $lang
+    "publisher" (dict "@id" $orgID)
+  }}
+  {{ $ld := dict "@context" "https://schema.org" "@graph" (slice $org $site) }}
+  <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>
+{{ else if ne .Kind "404" }}
+  {{/* The same trail partials/breadcrumbs.html draws on the page. */}}
+  {{ $home := site.Home }}
+  {{ $crumbs := slice (dict "name" (cond (eq $lang "fi") "Etusivu" "Home") "item" $home.Permalink) }}
+  {{ range .Ancestors.Reverse }}
+    {{ if ne .Permalink $home.Permalink }}
+      {{ $crumbs = $crumbs | append (dict "name" .Title "item" .Permalink) }}
+    {{ end }}
+  {{ end }}
+  {{ $crumbs = $crumbs | append (dict "name" .Title "item" .Permalink) }}
+  {{ $items := slice }}
+  {{ range $i, $c := $crumbs }}
+    {{ $items = $items | append (merge (dict "@type" "ListItem" "position" (add $i 1)) $c) }}
+  {{ end }}
+  {{ $ld := dict "@context" "https://schema.org" "@type" "BreadcrumbList" "itemListElement" $items }}
+  <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>
+
+  {{ if .Params.faq }}
+    {{/* Each <h3> opens a question; its answer runs to the next <h3> or <h2>.
+         The answer keeps its links, which schema.org allows in FAQ text. */}}
+    {{ $questions := slice }}
+    {{ range after 1 (split (string .Content) "<h3") }}
+      {{ $parts := split . "</h3>" }}
+      {{ $q := index $parts 0 | replaceRE `^[^>]*>` "" | plainify | htmlUnescape | strings.TrimSpace }}
+      {{ $a := delimit (after 1 $parts) "</h3>" }}
+      {{ $a = index (split $a "<h2") 0 | strings.TrimSpace }}
+      {{/* Out of the page, a link to /fi/... has no site to resolve against. */}}
+      {{ $a = replace $a `href="/` (printf `href="%s/` (strings.TrimSuffix "/" (absURL "/"))) }}
+      {{ if and $q $a }}
+        {{ $questions = $questions | append (dict
+          "@type" "Question"
+          "name" $q
+          "acceptedAnswer" (dict "@type" "Answer" "text" $a)) }}
+      {{ end }}
+    {{ end }}
+    {{ with $questions }}
+      {{ $ld := dict "@context" "https://schema.org" "@type" "FAQPage" "inLanguage" $lang "mainEntity" . }}
+      <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>
+    {{ end }}
+  {{ end }}
+{{ end }}

@@ -36,8 +36,19 @@ disableKinds = ["taxonomy", "term", "rss"]
   isPlainText = true
   notAlternative = true
 
+# /llms.txt (llmstxt.org): a plain Markdown map of the public pages in both
+# languages, for AI answer engines. root puts it at the top of the site rather
+# than under /fi/ or /en/; both languages render the same text from
+# hugo.Sites, so it does not matter which one writes the file last.
+[outputFormats.llms]
+  mediaType = "text/plain"
+  baseName = "llms"
+  isPlainText = true
+  notAlternative = true
+  root = true
+
 [outputs]
-  home = ["html", "infoscreen", "infoscreencountdowns"]
+  home = ["html", "infoscreen", "infoscreencountdowns", "llms"]
 
 [params]
   # Origin of the self-hosted GoatCounter that counts pageviews:

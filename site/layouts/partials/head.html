@@ -33,26 +33,7 @@
 {{ end }}{{ end }}
 <meta name="twitter:card" content="summary_large_image" />
 
-{{/* Tells search engines who the guild is, for the knowledge panel on a
-     search for "Prodeko". The social profiles come from the footer data so
-     there is one list to keep current. */}}
-{{ if and .IsHome (not site.Params.members) }}
-  {{ $sameAs := slice }}
-  {{ range hugo.Data.footer.fi.bottom }}
-    {{ if hasPrefix .url "https://" }}{{ $sameAs = $sameAs | append .url }}{{ end }}
-  {{ end }}
-  {{ $org := dict
-    "@context" "https://schema.org"
-    "@type" "Organization"
-    "name" "Prodeko ry"
-    "alternateName" (slice "Prodeko" "Tuotantotalouden kilta")
-    "url" site.Home.Permalink
-    "logo" (absURL "/favicon.png")
-    "foundingDate" "1866"
-    "sameAs" $sameAs
-  }}
-  <script type="application/ld+json">{{ $org | jsonify | safeJS }}</script>
-{{ end }}
+{{ if not site.Params.members }}{{ partial "structured-data.html" . }}{{ end }}
 
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/png" href="/favicon.png" sizes="192x192" />
