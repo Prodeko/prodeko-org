@@ -13,7 +13,7 @@
         <li>
           <a class="pl-post-card" href="{{ .RelPermalink }}">
             {{ with .Params.photo }}{{ with resources.Get .src }}
-              {{ $img := .Fill "640x320 webp q75" }}
+              {{ $img := partial "proleko-gated.html" (.Fill "640x320 webp q75") }}
               <img src="{{ $img.RelPermalink }}" width="640" height="320" alt="" loading="lazy">
             {{ end }}{{ end }}
             <span class="pl-post-card-text">
