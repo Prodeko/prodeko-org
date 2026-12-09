@@ -35,7 +35,7 @@
             {{ end }}
             {{ if and $posts (eq $year 2020) }}
               {{ $banner := "" }}
-              {{ with resources.Get "images/proleko/verkkojulkaisut/Paakirjoitus_22020.webp" }}{{ $banner = (.Fill "300x424 webp q75").RelPermalink }}{{ end }}
+              {{ with resources.Get "images/proleko/verkkojulkaisut/Paakirjoitus_22020.webp" }}{{ $banner = (partial "proleko-gated.html" (.Fill "300x424 webp q75")).RelPermalink }}{{ end }}
               <a class="pl-cover pl-cover--web" href="{{ $posts.RelPermalink }}">
                 {{ with $banner }}<img src="{{ . }}" width="300" height="424" loading="lazy" alt="">{{ end }}
                 <span class="pl-cover-text">
