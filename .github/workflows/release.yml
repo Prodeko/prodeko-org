@@ -1,7 +1,7 @@
 name: Release to the cluster
 
 # Builds main as an image and releases it to prodeko-site, the site on the
-# cluster. Started by hand. The workflow in Prodeko/infrastructure does the
+# cluster. Started by hand. The workflow in Prodeko/release-workflow does the
 # work, as an Azure identity that only runs of this repository's main may use.
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: Prodeko/infrastructure/.github/workflows/release.yml@master
+    uses: Prodeko/release-workflow/.github/workflows/release.yml@main
     with:
       app: prodeko-site
       image: prodeko-site
