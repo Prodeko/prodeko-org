@@ -1,0 +1,91 @@
+# Serves the site's image behind a proxy that terminates TLS. The site block
+# of ansible/host_files/prodeko-vm2/Caddyfile.j2 in Prodeko/infrastructure
+# serves the same two trees on prodeko-vm2, so the two change together.
+{
+	admin off
+	auto_https off
+	persist_config off
+
+	# The proxy in front connects from a private address. Without this the
+	# gate takes the proxy for the visitor and the request for plain http,
+	# and signs nobody in.
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+(security-headers) {
+	header {
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000;"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}
+
+# Every host gets the same site. A readiness probe names the pod's address.
+:8080 {
+	import security-headers
+	log
+	encode zstd gzip
+
+	# 302 and never `permanent`: a browser that has seen a 301 from the apex
+	# keeps it after the site has moved.
+	redir / /fi/ 302
+
+	root * /srv/public
+
+	# Everything oauth2-proxy owns: the sign-in, Keycloak's callback and the
+	# sign-out. Keycloak has /oauth2/callback registered.
+	handle /oauth2/* {
+		header Cache-Control "private, no-store"
+		reverse_proxy {$MEMBER_GATE_URL} {
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-Uri {uri}
+		}
+	}
+
+	# root and file_server stay inside this handle. That is what keeps the
+	# section closed: when the gate does not answer, forward_auth ends the
+	# request with an error before anything here is served.
+	@members path /fi/jasenille /fi/jasenille/* /en/members /en/members/*
+	handle @members {
+		header Cache-Control "private, no-store"
+		forward_auth {$MEMBER_GATE_URL} {
+			uri /oauth2/auth
+			header_up X-Real-IP {client_ip}
+
+			# rd is a bare path, which oauth2-proxy accepts without a list of
+			# allowed domains. The query string is left out, because it could
+			# carry an rd of its own.
+			@unauthorized status 401
+			handle_response @unauthorized {
+				redir * /oauth2/start?rd={http.request.orig_uri.path}
+			}
+		}
+		root * /srv/members
+		file_server
+	}
+
+	# A Cache-Control with a matcher of its own beside this one is overwritten
+	# by it, since the catch-all sorts last.
+	header Cache-Control "public, max-age=300"
+
+	# The base image has no type for .yml, and Decap expects one here.
+	header /admin/config.yml Content-Type application/yaml
+	file_server
+
+	# Hugo writes an error page per language. The root is named again because
+	# a failed member request arrives here with the member tree as its root.
+	handle_errors {
+		import security-headers
+		header Cache-Control "no-store"
+		root * /srv/public
+		@english path /en /en/*
+		rewrite @english /en/{err.status_code}.html
+		rewrite * /fi/{err.status_code}.html
+		file_server
+	}
+}
