@@ -1,0 +1,10 @@
+# Everything is left out but what the image is built from.
+*
+!Caddyfile
+!site
+
+site/public
+site/public-members
+site/public-preview
+site/resources
+site/.hugo_build.lock

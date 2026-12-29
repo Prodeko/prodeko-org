@@ -139,6 +139,30 @@ condition also carries the sign-in button's wording, which offers a login in
 the public build and names the destination in the other two, where the reader
 is already past the gate.
 
+## The image
+
+`Dockerfile` builds both trees and the search indexes with the steps of
+`.github/workflows/build.yml`, and packs them into one image that serves them
+with Caddy as `Caddyfile` says. The "Release to the cluster" workflow, started
+by hand, pushes the image to Prodeko's private registry and releases it to the
+Kubernetes cluster that Prodeko/infrastructure describes. The registry has to
+stay private, because the image holds the member pages.
+
+The container listens on port 8080 without TLS and expects a proxy in front of
+it that terminates TLS. `MEMBER_GATE_URL` is the address of the member gate,
+scheme and host with no path. Member pages answer with an error while the gate
+does not. `/fi/` answers 200 for any host without asking the gate, which makes
+it the health path.
+
+To run it the way the cluster does, with only `/tmp` writable:
+
+```
+docker build --platform linux/amd64 -t prodeko-site .
+docker run --rm --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp \
+  -e MEMBER_GATE_URL=http://host.docker.internal:4180 \
+  -p 127.0.0.1:8080:8080 prodeko-site
+```
+
 ## Counting visitors
 
 The public tree counts pageviews with [GoatCounter](https://www.goatcounter.com/)
