@@ -6,10 +6,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/container"
 )
 
 // fakeBlob stands in for Azure: the files it was given, with their types.
@@ -114,11 +117,62 @@ func TestBlobStorageErrorIsReported(t *testing.T) {
 
 func TestNewBlobChecksURL(t *testing.T) {
 	for _, u := range []string{"http://x/media/", "https://x/media", "https://x/"} {
-		if _, err := NewBlob(u, nil); err == nil {
+		if _, err := NewBlob(u, "", nil); err == nil {
 			t.Errorf("accepted %q", u)
 		}
 	}
-	if _, err := NewBlob("https://prodekostorage.blob.core.windows.net/media/proleko/archives/", nil); err != nil {
+	if _, err := NewBlob("https://prodekostorage.blob.core.windows.net/media/proleko/archives/", "", nil); err != nil {
 		t.Errorf("the production folder: %v", err)
+	}
+}
+
+// uploadAuthorization uploads one file and returns the Authorization header
+// that reached storage.
+func uploadAuthorization(t *testing.T, key string) string {
+	t.Helper()
+	var got string
+	opts := &container.ClientOptions{}
+	opts.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		got = r.Header.Get("Authorization")
+		return &http.Response{StatusCode: http.StatusCreated, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+	})
+	b, err := newAzureBlob("https://prodekostorage.blob.core.windows.net/media/proleko/archives/", key, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.upload(t.Context(), "2026/a.pdf", "application/pdf", strings.NewReader("%PDF-")); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) Do(r *http.Request) (*http.Response, error) { return f(r) }
+
+// identityEndpoint is a managed identity handing out token, found by the SDK
+// through the variables App Service sets.
+func identityEndpoint(t *testing.T, token string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"access_token":"`+token+`","expires_on":"4102444800","resource":"https://storage.azure.com","token_type":"Bearer"}`)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("IDENTITY_ENDPOINT", srv.URL)
+	t.Setenv("IDENTITY_HEADER", "x")
+}
+
+func TestUploadSignsWithTheSharedKey(t *testing.T) {
+	identityEndpoint(t, "identity-token")
+	if got := uploadAuthorization(t, "c2hhcmVkLWtleQ=="); !strings.HasPrefix(got, "SharedKey prodekostorage:") {
+		t.Errorf("Authorization = %q, want a signature with prodekostorage's key", got)
+	}
+}
+
+func TestUploadWithoutAKeyUsesTheManagedIdentity(t *testing.T) {
+	identityEndpoint(t, "identity-token")
+	if got := uploadAuthorization(t, ""); got != "Bearer identity-token" {
+		t.Errorf("Authorization = %q, want the managed identity's token", got)
 	}
 }

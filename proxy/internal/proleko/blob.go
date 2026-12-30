@@ -20,10 +20,11 @@ import (
 // Azure Blob Storage, where the old site kept the magazine and where it is
 // kept now: the PDFs appear at static.prodeko.org next to the old issues.
 //
-// The proxy signs in with prodeko-vm2's managed identity, so no storage key
-// is configured anywhere; the identity has Storage Blob Data Contributor on
-// the container. The Azure SDK does the uploading, streaming the PDF in
-// blocks so a 200 MB issue is never held in memory whole.
+// The proxy signs its requests with the storage account's shared key when it
+// is given one, and otherwise signs in with the host's managed identity, which
+// needs Storage Blob Data Contributor on the container. The Azure SDK does the
+// uploading, streaming the PDF in blocks so a 200 MB issue is never held in
+// memory whole.
 
 // uploader is where storeBlob writes: Azure in production, a map in tests.
 type uploader interface {
@@ -50,10 +51,22 @@ func (a *azureBlob) upload(ctx context.Context, name, contentType string, r io.R
 // with a directory; the site puts its public address (params.prolekoMedia)
 // in front.
 //
-// Nothing is checked against Azure here: a missing role shows up on the
-// first upload, in the log and as an error to the editor, instead of keeping
-// the editor login from starting.
-func NewBlob(blobURL string, log *slog.Logger) (*Handler, error) {
+// key is the account's shared key, or empty to use the managed identity.
+//
+// Nothing is checked against Azure here: a missing role or a wrong key shows
+// up on the first upload, in the log and as an error to the editor, instead of
+// keeping the editor login from starting.
+func NewBlob(blobURL, key string, log *slog.Logger) (*Handler, error) {
+	b, err := newAzureBlob(blobURL, key, nil)
+	if err != nil {
+		return nil, err
+	}
+	h := newHandler(log)
+	h.blob = b
+	return h, nil
+}
+
+func newAzureBlob(blobURL, key string, opts *container.ClientOptions) (*azureBlob, error) {
 	u, err := url.Parse(blobURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || !strings.HasSuffix(u.Path, "/") {
 		return nil, fmt.Errorf("proleko: %q must be an https URL of a folder, ending in a slash", blobURL)
@@ -62,17 +75,28 @@ func NewBlob(blobURL string, log *slog.Logger) (*Handler, error) {
 	if name == "" {
 		return nil, fmt.Errorf("proleko: %q names no container", blobURL)
 	}
-	cred, err := azidentity.NewManagedIdentityCredential(nil)
-	if err != nil {
-		return nil, fmt.Errorf("proleko: managed identity: %w", err)
-	}
-	client, err := container.NewClient(u.Scheme+"://"+u.Host+"/"+name, cred, nil)
+	client, err := newContainerClient(u, name, key, opts)
 	if err != nil {
 		return nil, fmt.Errorf("proleko: %w", err)
 	}
-	h := newHandler(log)
-	h.blob = &azureBlob{container: client, prefix: prefix}
-	return h, nil
+	return &azureBlob{container: client, prefix: prefix}, nil
+}
+
+func newContainerClient(u *url.URL, name, key string, opts *container.ClientOptions) (*container.Client, error) {
+	containerURL := u.Scheme + "://" + u.Host + "/" + name
+	if key != "" {
+		account, _, _ := strings.Cut(u.Host, ".")
+		cred, err := container.NewSharedKeyCredential(account, key)
+		if err != nil {
+			return nil, fmt.Errorf("shared key: %w", err)
+		}
+		return container.NewClientWithSharedKeyCredential(containerURL, cred, opts)
+	}
+	cred, err := azidentity.NewManagedIdentityCredential(nil)
+	if err != nil {
+		return nil, fmt.Errorf("managed identity: %w", err)
+	}
+	return container.NewClient(containerURL, cred, opts)
 }
 
 // checkedPDF passes a PDF through to the upload, refusing it if it does not

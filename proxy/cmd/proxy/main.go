@@ -161,7 +161,7 @@ func run(cfg *config.Config, log *slog.Logger) error {
 	var magazine http.Handler
 	switch {
 	case cfg.Proleko.BlobURL != "":
-		magazine, err = proleko.NewBlob(cfg.Proleko.BlobURL, log.With("component", "proleko"))
+		magazine, err = proleko.NewBlob(cfg.Proleko.BlobURL, cfg.Proleko.BlobKey, log.With("component", "proleko"))
 		if err != nil {
 			return err
 		}

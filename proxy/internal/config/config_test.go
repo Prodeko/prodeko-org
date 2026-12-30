@@ -861,3 +861,36 @@ func TestProleko(t *testing.T) {
 		})
 	}
 }
+
+func TestProlekoBlobKey(t *testing.T) {
+	const key = "c3VwZXItc2VjcmV0LWtleQ=="
+	cfg, err := loadWith(t, map[string]*string{EnvProlekoBlobKey: set(key + "\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Proleko.BlobKey != key || cfg.Proleko.BlobURL != DefaultProlekoBlobURL {
+		t.Error("the key was not read for the default blob folder")
+	}
+	if s := cfg.String(); strings.Contains(s, key) || !strings.Contains(s, "proleko_blob_key="+redacted) {
+		t.Errorf("String() does not redact the key:\n%s", s)
+	}
+
+	for name, env := range map[string]map[string]*string{
+		"with a directory":   {EnvProlekoBlobKey: set(key), EnvProlekoDir: set("/srv/proleko")},
+		"on a custom domain": {EnvProlekoBlobKey: set(key), EnvProlekoBlobURL: set("https://static.prodeko.org/media/")},
+		"not base64":         {EnvProlekoBlobKey: set("super-secret-key")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := loadWith(t, env)
+			if err == nil {
+				t.Fatal("accepted")
+			}
+			if vars := errVars(t, err); len(vars) != 1 || vars[0] != EnvProlekoBlobKey {
+				t.Errorf("blamed %v, want %s", vars, EnvProlekoBlobKey)
+			}
+			if strings.Contains(err.Error(), *env[EnvProlekoBlobKey]) {
+				t.Errorf("error leaks the key: %v", err)
+			}
+		})
+	}
+}
