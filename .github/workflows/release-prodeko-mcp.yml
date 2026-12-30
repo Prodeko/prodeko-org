@@ -1,0 +1,21 @@
+name: Release prodeko-mcp to the cluster
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    # Azure refuses the release identity to a run of any other branch.
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+      contents: read
+    uses: Prodeko/release-workflow/.github/workflows/release.yml@main
+    with:
+      app: prodeko-mcp
+      image: prodeko-mcp
+      client-id: ${{ vars.CLUSTER_RELEASE_CLIENT_ID_PRODEKO_MCP }}
+      context: proxy
+      dockerfile: proxy/Dockerfile.mcp

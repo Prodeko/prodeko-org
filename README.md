@@ -163,6 +163,10 @@ docker run --rm --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp \
   -p 127.0.0.1:8080:8080 prodeko-site
 ```
 
+The content editor MCP server is an image of its own, built from
+`proxy/Dockerfile.mcp`. "Release prodeko-mcp to the cluster", also started by
+hand, builds it and releases it to the same cluster.
+
 ## Counting visitors
 
 The public tree counts pageviews with [GoatCounter](https://www.goatcounter.com/)
