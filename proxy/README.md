@@ -122,6 +122,10 @@ Optional:
   as the git committer. The author is the editor and is never configurable.
 - `PROLEKO_BLOB_URL` or `PROLEKO_DIR`, where the Proleko? PDF upload
   writes; production needs neither, see `.env.example`.
+- `PROLEKO_BLOB_KEY`, the shared key of the storage account the upload writes
+  to. Unset, the upload signs in with the host's managed identity. A host
+  without one, such as the cluster, starts without the key but fails on the
+  first upload.
 - `KEYCLOAK_DISCOVERY_URL`, for split-horizon setups such as the dev compose
   stack, where the browser and the proxy reach Keycloak at different
   addresses. Discovery happens here; `iss` is still checked against

@@ -10,6 +10,7 @@ package config
 
 import (
 	"crypto/rsa"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -58,9 +59,12 @@ const (
 
 	// Or, instead of PROLEKO_DIR, the PDFs go to Azure Blob Storage, where
 	// the old site kept them: PROLEKO_BLOB_URL is the folder in the container
-	// they are written to, DefaultProlekoBlobURL when neither is set. The
-	// proxy authenticates with the VM's managed identity, so there is no key.
+	// they are written to, DefaultProlekoBlobURL when neither is set.
 	EnvProlekoBlobURL = "PROLEKO_BLOB_URL"
+
+	// PROLEKO_BLOB_KEY is the storage account's shared key. Unset, the proxy
+	// signs in to Azure with the host's managed identity.
+	EnvProlekoBlobKey = "PROLEKO_BLOB_KEY"
 )
 
 // DefaultProlekoBlobURL is where the Proleko? PDFs are uploaded unless
@@ -172,6 +176,10 @@ type Proleko struct {
 	// BlobURL is the Azure Blob Storage folder the PDFs are written to, from
 	// PROLEKO_BLOB_URL, ending in a slash.
 	BlobURL string
+
+	// BlobKey is the base64 shared key of BlobURL's storage account, from
+	// PROLEKO_BLOB_KEY, or empty for the managed identity.
+	BlobKey string
 }
 
 // Enabled reports whether the upload is mounted.
@@ -240,6 +248,9 @@ func (c *Config) String() string {
 	line("github_committer", c.GitHub.CommitterName+" <"+c.GitHub.CommitterEmail+">")
 	line("proleko_dir", c.Proleko.Dir)
 	line("proleko_blob_url", c.Proleko.BlobURL)
+	if c.Proleko.BlobKey != "" {
+		line("proleko_blob_key", redacted)
+	}
 	if c.GitHub.UsesApp() {
 		line("github_app_id", c.GitHub.AppID)
 		line("github_app_private_key", redacted)
@@ -336,6 +347,7 @@ func LoadFrom(lookup func(string) (string, bool)) (*Config, error) {
 	}
 
 	cfg.Proleko = l.proleko()
+	cfg.Proleko.BlobKey = l.prolekoBlobKey(cfg.Proleko)
 
 	cfg.Warnings = l.warnings
 	if len(l.errs) > 0 {
@@ -444,6 +456,33 @@ func (l *loader) proleko() Proleko {
 	}
 	p.BlobURL = l.folderURL(EnvProlekoBlobURL, blob)
 	return p
+}
+
+// blobHost is what follows the account name in a storage account's own host.
+const blobHost = ".blob.core.windows.net"
+
+// prolekoBlobKey reads the optional shared key for p's blob folder. Azure
+// checks a signature against the account's name as well as its key, and the
+// name is only known from the account's own host, not from a custom domain.
+func (l *loader) prolekoBlobKey(p Proleko) string {
+	key, ok := l.get(EnvProlekoBlobKey)
+	if !ok {
+		return ""
+	}
+	if p.Dir != "" {
+		l.fail(EnvProlekoBlobKey, "is set alongside "+EnvProlekoDir+", which uses no key; unset one of them")
+		return ""
+	}
+	if _, err := base64.StdEncoding.DecodeString(key); err != nil {
+		l.fail(EnvProlekoBlobKey, "must be the storage account's key, base64 as Azure shows it")
+		return ""
+	}
+	if u, err := url.Parse(p.BlobURL); p.BlobURL != "" && (err != nil || !strings.HasSuffix(u.Host, blobHost)) {
+		l.fail(EnvProlekoBlobKey, fmt.Sprintf("needs %s to be on the storage account's own host, "+
+			"https://<account>%s/, got %q", EnvProlekoBlobURL, blobHost, p.BlobURL))
+		return ""
+	}
+	return key
 }
 
 // folderURL checks an https URL of a folder: a host and a path below it,

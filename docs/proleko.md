@@ -86,11 +86,12 @@ editing screen.
 
 ## Deployment checklist
 
-1. **Azure**: give prodeko-vm2's managed identity the Storage Blob Data
-   Contributor role on the `media` container of `prodekostorage`. The proxy
-   signs in with it; there is no storage key.
-2. **Proxy**: nothing to configure. It uploads to
-   `prodekostorage/media/proleko/archives/` by default
+1. **Azure**: the proxy signs in to `prodekostorage` with its shared key, from
+   `PROLEKO_BLOB_KEY`, or without one with the host's managed identity. On
+   prodeko-vm2, give the identity the Storage Blob Data Contributor role on
+   the `media` container. The cluster gives apps no managed identity, so there
+   the key is required.
+2. **Proxy**: it uploads to `prodekostorage/media/proleko/archives/` by default
    (`config.DefaultProlekoBlobURL`); `PROLEKO_BLOB_URL` changes that.
 3. **Caddy**: the playbook run in Prodeko/infrastructure#43 redirects the old
    addresses into `/fi/jasenille/proleko/` and `/en/members/proleko/` and
