@@ -148,6 +148,9 @@ by hand, pushes the image to Prodeko's private registry and releases it to the
 Kubernetes cluster that Prodeko/infrastructure describes. The registry has to
 stay private, because the image holds the member pages.
 
+The service in `proxy/` is an image of its own. "Release cms-auth-proxy to the
+cluster", also started by hand, builds it and releases it to the same cluster.
+
 The container listens on port 8080 without TLS and expects a proxy in front of
 it that terminates TLS. `MEMBER_GATE_URL` is the address of the member gate,
 scheme and host with no path. Member pages answer with an error while the gate
